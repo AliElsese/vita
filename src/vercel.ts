@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import express, { type Request, type Response } from 'express';
 import { AppModule } from './app.module.js';
+import { setupSwagger } from './swagger.js';
 
 const server = express();
 let initPromise: Promise<void> | null = null;
@@ -23,6 +24,8 @@ async function ensureInitialized(): Promise<void> {
           transform: true,
         }),
       );
+
+      setupSwagger(app);
 
       await app.init();
     })();
