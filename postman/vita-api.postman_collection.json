@@ -1,0 +1,457 @@
+{
+  "info": {
+    "name": "Vita API - Auth & Users",
+    "description": "# Vita Healthcare Backend API\n\nNestJS + Mongoose REST API supporting **Patient** and **Doctor** authentication with JWT Bearer tokens and Role-Based Access Control (RBAC).\n\n## Base URL\n- Default: `http://localhost:3000` (configured via collection variable `{{baseUrl}}`)\n\n## Authentication Flow\n1. Register a Patient or Doctor via `POST /auth/register` or sign in via `POST /auth/login`.\n2. The Postman test script automatically saves the returned `access_token` into:\n   - `{{token}}` (always updated to the latest login/register)\n   - `{{patientToken}}` (when `user.role === \"patient\"`)\n   - `{{doctorToken}}` (when `user.role === \"doctor\"`)\n3. Protected endpoints send `Authorization: Bearer <token>`.\n\n## Roles\n- `patient`: Default role on registration; can access `/users/profile`, `/users/doctors`, `/auth/me`, `/auth/patient-only`.\n- `doctor`: Can include optional `specialization`; can access `/users/profile`, `/auth/me`, `/auth/doctor-only`.\n\n## Common HTTP Status Codes\n- `200 OK` / `201 Created`: Success\n- `400 Bad Request`: Validation error or mismatched `confirmPassword`\n- `401 Unauthorized`: Missing, invalid, or expired JWT token / invalid login credentials\n- `403 Forbidden`: Authenticated user does not have the required role\n- `404 Not Found`: Requested resource/user not found\n- `409 Conflict`: Email already registered",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patientToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "doctorToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication endpoints for registering and logging in Patients and Doctors, plus role guard verification endpoints.",
+      "item": [
+        {
+          "name": "Register Patient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.access_token) {",
+                  "    pm.collectionVariables.set('token', data.access_token);",
+                  "    if (data.user && data.user.role === 'patient') {",
+                  "      pm.collectionVariables.set('patientToken', data.access_token);",
+                  "    }",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"ahmed_patient\",\n  \"email\": \"patient@vita.com\",\n  \"password\": \"123456\",\n  \"confirmPassword\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Registers a new **Patient** account.\n\n### Body Fields\n- `username` (string, required)\n- `email` (string, required, valid email, unique)\n- `password` (string, required, min 6 chars)\n- `confirmPassword` (string, required, must match `password`)\n- `role` (optional, defaults to `\"patient\"`)\n\n### Auto-saved Variables\nSaves `access_token` to `{{token}}` and `{{patientToken}}`."
+          },
+          "response": [
+            {
+              "name": "201 Created - Patient Registered",
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"user\": {\n    \"id\": \"665f1a2b3c4d5e6f7a8b9c0d\",\n    \"username\": \"ahmed_patient\",\n    \"email\": \"patient@vita.com\",\n    \"role\": \"patient\",\n    \"phone\": null,\n    \"avatar\": null,\n    \"specialization\": null\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Register Doctor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.access_token) {",
+                  "    pm.collectionVariables.set('token', data.access_token);",
+                  "    if (data.user && data.user.role === 'doctor') {",
+                  "      pm.collectionVariables.set('doctorToken', data.access_token);",
+                  "    }",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"dr_sara\",\n  \"email\": \"doctor@vita.com\",\n  \"password\": \"123456\",\n  \"confirmPassword\": \"123456\",\n  \"role\": \"doctor\",\n  \"specialization\": \"Cardiology\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Registers a new **Doctor** account using the same `/auth/register` endpoint.\n\n### Body Fields\n- `username` (string, required)\n- `email` (string, required, valid email, unique)\n- `password` (string, required, min 6 chars)\n- `confirmPassword` (string, required, must match `password`)\n- `role` (`\"doctor\"`)\n- `specialization` (string, optional, stored only for doctors)\n\n### Auto-saved Variables\nSaves `access_token` to `{{token}}` and `{{doctorToken}}`."
+          },
+          "response": [
+            {
+              "name": "201 Created - Doctor Registered",
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"user\": {\n    \"id\": \"665f1a2b3c4d5e6f7a8b9c0e\",\n    \"username\": \"dr_sara\",\n    \"email\": \"doctor@vita.com\",\n    \"role\": \"doctor\",\n    \"phone\": null,\n    \"avatar\": null,\n    \"specialization\": \"Cardiology\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login (Email)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.access_token) {",
+                  "    pm.collectionVariables.set('token', data.access_token);",
+                  "    if (data.user && data.user.role === 'patient') {",
+                  "      pm.collectionVariables.set('patientToken', data.access_token);",
+                  "    } else if (data.user && data.user.role === 'doctor') {",
+                  "      pm.collectionVariables.set('doctorToken', data.access_token);",
+                  "    }",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrPhone\": \"patient@vita.com\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Authenticates either a **Patient** or **Doctor** using their **email** and password.\n\n### Body Fields\n- `emailOrPhone` (string, required): User's email or phone number\n- `password` (string, required)\n\n### Auto-saved Variables\nUpdates `{{token}}` and either `{{patientToken}}` or `{{doctorToken}}` based on the user's role."
+          },
+          "response": [
+            {
+              "name": "201 Created - Login Success",
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"user\": {\n    \"id\": \"665f1a2b3c4d5e6f7a8b9c0d\",\n    \"username\": \"ahmed_patient\",\n    \"email\": \"patient@vita.com\",\n    \"role\": \"patient\",\n    \"phone\": null,\n    \"avatar\": null,\n    \"specialization\": null\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login (Phone)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.access_token) {",
+                  "    pm.collectionVariables.set('token', data.access_token);",
+                  "    if (data.user && data.user.role === 'patient') {",
+                  "      pm.collectionVariables.set('patientToken', data.access_token);",
+                  "    } else if (data.user && data.user.role === 'doctor') {",
+                  "      pm.collectionVariables.set('doctorToken', data.access_token);",
+                  "    }",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrPhone\": \"+201001234567\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Authenticates a **Patient** or **Doctor** using their **phone number** (for accounts that have a `phone` saved in the database)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current Token Payload (/auth/me)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "Protected by `JwtAuthGuard`. Returns the decoded JWT payload (`sub`, `username`, `email`, `role`) for any logged-in user."
+          },
+          "response": [
+            {
+              "name": "200 OK - Token Payload",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"sub\": \"665f1a2b3c4d5e6f7a8b9c0d\",\n  \"username\": \"ahmed_patient\",\n  \"email\": \"patient@vita.com\",\n  \"role\": \"patient\",\n  \"iat\": 1730000000,\n  \"exp\": 1730604800\n}"
+            }
+          ]
+        },
+        {
+          "name": "Doctor Only Test",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{doctorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/doctor-only",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "doctor-only"]
+            },
+            "description": "Protected by `JwtAuthGuard` + `RolesGuard` (`@Roles(Role.DOCTOR)`).\n\n- Returns `200 OK` for doctors.\n- Returns `403 Forbidden` if called with a patient token."
+          },
+          "response": []
+        },
+        {
+          "name": "Patient Only Test",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/patient-only",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "patient-only"]
+            },
+            "description": "Protected by `JwtAuthGuard` + `RolesGuard` (`@Roles(Role.PATIENT)`).\n\n- Returns `200 OK` for patients.\n- Returns `403 Forbidden` if called with a doctor token."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "description": "User profile and doctor directory endpoints.",
+      "item": [
+        {
+          "name": "Get My Profile (from DB)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "profile"]
+            },
+            "description": "Protected by `JwtAuthGuard` (accessible to any logged-in **Patient** or **Doctor**).\n\nFetches the full user profile document directly from MongoDB using the authenticated user's ID (password is excluded)."
+          },
+          "response": [
+            {
+              "name": "200 OK - User Profile",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"_id\": \"665f1a2b3c4d5e6f7a8b9c0e\",\n  \"username\": \"dr_sara\",\n  \"email\": \"doctor@vita.com\",\n  \"role\": \"doctor\",\n  \"specialization\": \"Cardiology\",\n  \"createdAt\": \"2026-12-10T23:00:00.000Z\",\n  \"updatedAt\": \"2026-12-10T23:00:00.000Z\",\n  \"__v\": 0\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get All Doctors (Patient Only)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/doctors",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "doctors"]
+            },
+            "description": "Protected by `JwtAuthGuard` + `RolesGuard` (`@Roles(Role.PATIENT)`).\n\nReturns a list of all registered doctors on the system sorted by newest first.\n\n### Query Parameters (Optional)\n- `specialization`: Filter doctors by specialization (case-insensitive partial match)."
+          },
+          "response": [
+            {
+              "name": "200 OK - All Doctors",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"_id\": \"665f1a2b3c4d5e6f7a8b9c0e\",\n    \"username\": \"dr_sara\",\n    \"email\": \"doctor@vita.com\",\n    \"role\": \"doctor\",\n    \"specialization\": \"Cardiology\",\n    \"createdAt\": \"2026-12-10T23:00:00.000Z\",\n    \"updatedAt\": \"2026-12-10T23:00:00.000Z\",\n    \"__v\": 0\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Filter Doctors by Specialization (Patient Only)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/doctors?specialization=Cardiology",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "doctors"],
+              "query": [
+                {
+                  "key": "specialization",
+                  "value": "Cardiology",
+                  "description": "Case-insensitive specialization filter (e.g., Cardiology, Dermatology, Pediatrics)"
+                }
+              ]
+            },
+            "description": "Protected by `JwtAuthGuard` + `RolesGuard` (`@Roles(Role.PATIENT)`).\n\nFilters doctors by the `specialization` query parameter using a case-insensitive partial match."
+          },
+          "response": [
+            {
+              "name": "200 OK - Filtered Doctors",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"_id\": \"665f1a2b3c4d5e6f7a8b9c0e\",\n    \"username\": \"dr_sara\",\n    \"email\": \"doctor@vita.com\",\n    \"role\": \"doctor\",\n    \"specialization\": \"Cardiology\",\n    \"createdAt\": \"2026-12-10T23:00:00.000Z\",\n    \"updatedAt\": \"2026-12-10T23:00:00.000Z\",\n    \"__v\": 0\n  }\n]"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
