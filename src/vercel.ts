@@ -1,20 +1,23 @@
+import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { ExpressAdapter } from '@nestjs/platform-express';
-import express, { type Request, type Response } from 'express';
+import type { Request, Response } from 'express';
 import { AppModule } from './app.module.js';
 import { setupSwagger } from './swagger.js';
 
-const server = express();
-let initPromise: Promise<void> | null = null;
+type ExpressHandler = (req: Request, res: Response) => unknown;
 
-async function ensureInitialized(): Promise<void> {
+let cachedServer: ExpressHandler | null = null;
+let initPromise: Promise<ExpressHandler> | null = null;
+
+async function getServer(): Promise<ExpressHandler> {
+  if (cachedServer) {
+    return cachedServer;
+  }
+
   if (!initPromise) {
     initPromise = (async () => {
-      const app = await NestFactory.create(
-        AppModule,
-        new ExpressAdapter(server),
-      );
+      const app = await NestFactory.create(AppModule);
 
       app.enableCors();
       app.useGlobalPipes(
@@ -28,12 +31,19 @@ async function ensureInitialized(): Promise<void> {
       setupSwagger(app);
 
       await app.init();
-    })();
+      cachedServer = app.getHttpAdapter().getInstance() as ExpressHandler;
+      return cachedServer;
+    })().catch((err) => {
+      initPromise = null;
+      console.error('Failed to initialize NestJS app on Vercel:', err);
+      throw err;
+    });
   }
-  await initPromise;
+
+  return initPromise;
 }
 
 export default async function handler(req: Request, res: Response) {
-  await ensureInitialized();
+  const server = await getServer();
   return server(req, res);
 }
