@@ -15,7 +15,9 @@ import { AuthModule } from './auth/auth.module.js';
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        uri: configService.get<string>('MONGO_URI'),
+        uri:
+          configService.get<string>('MONGO_URI') ??
+          configService.get<string>('MONGO_URL'),
       }),
     }),
     UsersModule,
